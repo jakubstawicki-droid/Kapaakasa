@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Ile jadę</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ile jadę">
+<meta name="theme-color" content="#23282b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='%23fff' stroke='%23d2101e' stroke-width='10'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#23282b;--ink:#fff;--soft:rgba(255,255,255,.78);--line:rgba(255,255,255,.22)}
+body[data-s=ok]{--bg:#075239}
+body[data-s=over]{--bg:#b00f1c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 Overpass,system-ui,sans-serif;transition:background .3s;font-variant-numeric:tabular-nums}
+button{font:700 17px/1.2 Overpass,system-ui,sans-serif;color:inherit;border:0;border-radius:10px;min-height:56px;padding:10px 16px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#app{min-height:100dvh;display:grid;grid-template-rows:1fr auto auto auto;gap:14px;padding:calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));max-width:1100px;margin:auto}
+#main{display:flex;flex-direction:column;justify-content:center;gap:12px}
+#speed{font-weight:900;font-size:min(46vw,38dvh);line-height:.86;letter-spacing:0}
+#unit{font-size:22px;color:var(--soft)}
+#row{display:flex;align-items:center;gap:18px}
+#sign{flex:none;width:112px;height:112px;border-radius:50%;background:#fff;border:14px solid #d2101e;box-shadow:0 0 0 3px #fff;color:#111;display:grid;place-items:center;font-weight:900;font-size:44px;line-height:1;padding-top:5px}
+#sign.none{border-color:#8b9296;color:#555}
+#say{font-weight:700;font-size:27px;line-height:1.15}
+#road{color:var(--soft);margin-top:4px;overflow-wrap:anywhere}
+#alert{background:#ffd100;color:#111;border-radius:10px;padding:13px 16px;font-weight:700;font-size:21px;line-height:1.2}
+#sec{background:#fff;color:#111;border-radius:10px;padding:13px 16px}
+#sec header{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700}
+#sec header button{min-height:44px;background:#e5e7e8}
+#sec .n{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#savg{font-weight:900;font-size:58px;line-height:1.1}
+#sec.bad #savg{color:#b00f1c}
+#bar{height:8px;background:#d9dcde;border-radius:4px;overflow:hidden;margin:4px 0 8px}
+#bar i{display:block;height:100%;width:0;background:#111}
+#trip{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:12px}
+#trip b{display:block;font-size:27px;line-height:1.15}
+#trip span{color:var(--soft);font-size:15px}
+#btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#btns button{background:rgba(0,0,0,.28)}
+button:disabled{opacity:.4}
+#police{background:#1450a8!important;border:2px solid #fff}
+#net{font-size:14px;color:var(--soft);margin:0}
+#net a{color:inherit}
+@media(orientation:landscape) and (max-height:560px){
+ #app{grid-template-columns:1.25fr 1fr;grid-template-rows:1fr auto auto auto;align-items:center}
+ #main{grid-row:1/5}#speed{font-size:min(30vw,52dvh)}#sign{width:92px;height:92px;border-width:12px;font-size:36px}
+ #trip b{font-size:21px}#savg{font-size:40px}
+}
+#start{position:fixed;inset:0;background:#23282b;overflow:auto;display:grid;align-content:center;justify-items:start;gap:16px;padding:28px max(24px,calc(50vw - 260px))}
+#start h1{font-weight:900;font-size:48px;line-height:1.05;margin:0}
+#start p{margin:0;max-width:34em}
+#start .big{background:#fff;color:#111;font-size:22px;min-height:68px;width:100%}
+#start .alt{background:#3a4145;width:100%}
+#err{background:#ffd100;color:#111;padding:12px 14px;border-radius:10px}
+#start small{font-size:14px;color:var(--soft)}
+</style>
+</head>
+<body data-s="none">
+<div id="app">
+ <section id="main">
+  <div><div id="speed">–</div><div id="unit">km/h</div></div>
+  <div id="row"><div id="sign" class="none" role="img" aria-label="Limit nieznany">?</div>
+   <div><div id="say">Czekam na GPS</div><div id="road"></div></div></div>
+ </section>
+ <section id="mid" style="display:grid;gap:10px">
+  <div id="alert" role="status" hidden></div>
+  <div id="sec" hidden>
+   <header><span id="stitle">Odcinkowy pomiar</span><button id="sstop">Zakończ</button></header>
+   <div class="n"><span id="savg">0</span><span>km/h średnia, limit <b id="slim">?</b></span></div>
+   <div id="bar"><i></i></div><div id="stip"></div>
+  </div>
+ </section>
+ <section id="trip">
+  <div><b id="tavg">0 km/h</b><span>średnia z trasy</span></div>
+  <div><b id="tdist">0,0 km</b><span>dystans</span></div>
+  <div><b id="ttime">0:00</b><span>czas</span></div>
+ </section>
+ <section>
+  <div id="btns">
+   <button id="police">Policja tutaj</button><button id="sgo">Start odcinka</button>
+   <button id="mute">Głos: włączony</button><button id="reset">Zeruj trasę</button>
+  </div>
+  <p id="net" style="margin-top:10px"><span id="netmsg"></span> Dane: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p>
+ </section>
+</div>
+<div id="start">
+ <h1>Ile jadę</h1>
+ <p>Prędkość z GPS, limit na drodze, średnia na odcinku pomiarowym i ostrzeżenia głosem.</p>
+ <div id="err" hidden></div>
+ <button class="big" id="go">Jedziemy</button>
+ <button class="alt" id="demo">Pokaz bez GPS (zmyślona trasa)</button>
+ <small>Uruchom przed ruszeniem i włóż telefon do uchwytu. Limity z mapy bywają nieaktualne, znak przy drodze jest ważniejszy. Okolica, w której jesteś, jest wysyłana do serwera map OpenStreetMap, żeby pobrać limity.</small>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i), kmh=v=>v*3.6, R=Math.PI/180;
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+/* ---------- geometria ---------- */
+// metry względem punktu o
+const xy=(o,p)=>[(p.lon-o.lon)*111320*Math.cos(o.lat*R),(p.lat-o.lat)*110540];
+const dist=(a,b)=>Math.hypot(...xy(a,b));
+const bear=(a,b)=>{const[x,y]=xy(a,b);return(Math.atan2(x,y)/R+360)%360};
+const adiff=(a,b)=>Math.abs((a-b+540)%360-180);
+// najmniejsza odległość punktu p od odcinka a-b
+const segDist=(p,a,b)=>{const[ax,ay]=xy(p,a),[bx,by]=xy(p,b),dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;
+ const t=l?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l)):0;return Math.hypot(ax+t*dx,ay+t*dy)};
+
+/* ---------- limity ---------- */
+const CODES={'PL:urban':50,'PL:rural':90,'PL:motorway':140,'PL:living_street':20,'PL:zone30':30,'PL:zone:30':30};
+const num=s=>{if(!s)return null;s=s.trim();if(CODES[s])return CODES[s];if(s==='walk')return 5;
+ const m=s.match(/^(\d+)\s*(mph)?$/);return m?Math.round(m[1]*(m[2]?1.609:1)):null};
+// zwraca {v, est}; est = wynika z przepisów ogólnych, nie ze znaku na mapie
+function limitOf(t,fwd){
+ const v=num(t[fwd?'maxspeed:forward':'maxspeed:backward'])??num(t.maxspeed);
+ if(v)return{v,est:false};
+ const c=num(t['maxspeed:type'])??num(t['source:maxspeed'])??num(t['zone:maxspeed'])
+  ??({motorway:140,living_street:20,residential:50})[t.highway]??null;
+ return{v:c,est:true};
+}
+
+/* ---------- stan ---------- */
+let demo=false,last=null,head=null,roads=[],roadC=null,roadR=0,roadBusy=false,roadWait=0,roadErr=0;
+let pois={cams:[],secs:[]},poiC=null,poiBusy=false,poiWait=0,poiErr=0,curWay=null,limit=null,limitSeen=0;
+let sec=null,muted=load('muted',false),police=load('police',[]).filter(p=>Date.now()-p.t<72e5);
+let trip={d:0,t:0},overSince=0,overSaid=-1e9,said=new Map(),lastFixAt=0,alertHold=0,wake=null,speedMs=0;
+
+/* ---------- głos ---------- */
+let ac=null;
+function beep(){if(muted||!ac)return;[0,.18].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.12)})}
+function talk(s,urgent){if(muted||!window.speechSynthesis)return;if(urgent)speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(s);u.lang='pl-PL';const v=speechSynthesis.getVoices().find(v=>/^pl/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+
+/* ---------- OpenStreetMap ---------- */
+const HOSTS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];let hi=0;
+async function osm(q){
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);
+ try{const r=await fetch(HOSTS[hi%2],{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});
+  if(!r.ok)throw Error(r.status);const j=await r.json();
+  if(j.remark&&/error/i.test(j.remark))throw Error(j.remark);return j.elements}
+ catch(e){hi++;throw e}finally{clearTimeout(t)}
+}
+function parsePois(els){
+ const cams=[],secs=[],near=[];
+ for(const e of els)if(e.type==='relation'){
+  const m=r=>(e.members||[]).filter(x=>x.role===r&&x.type==='node'&&x.lat!=null).map(x=>({lat:x.lat,lon:x.lon}));
+  near.push(...m('device'),...m('from'),...m('to'));
+  const a=m('from')[0],b=m('to')[0];
+  if(a&&b&&dist(a,b)>200)secs.push({id:e.id,a,b,limit:num(e.tags?.maxspeed)});
+ }
+ for(const e of els)if(e.type==='node'&&e.tags?.highway==='speed_camera'&&!near.some(n=>dist(n,e)<60))
+  cams.push({id:'c'+e.id,lat:e.lat,lon:e.lon,limit:num(e.tags.maxspeed)});
+ return{cams,secs};
+}
+async function needData(p,v){
+ if(demo)return;const now=Date.now();
+ if(!roadBusy&&now>roadWait&&(!roadC||dist(roadC,p)>roadR*.6)){
+  roadBusy=true;const r=v>22?3000:1000;
+  try{const e=await osm(`[out:json][timeout:20];way(around:${r},${p.lat.toFixed(5)},${p.lon.toFixed(5)})["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"];out tags geom;`);
+   roads=e.filter(w=>w.geometry?.length>1).map(w=>({id:w.id,tags:w.tags,g:w.geometry}));roadC=p;roadR=r;roadErr=0;roadWait=Date.now()+8000}
+  catch{roadErr++;roadWait=Date.now()+Math.min(300000,15000*2**roadErr)}
+  roadBusy=false;
+ }
+ if(!poiBusy&&now>poiWait&&(!poiC||dist(poiC,p)>25000)){
+  poiBusy=true;
+  const c=load('pois',null);
+  if(!poiC&&c&&now-c.t<6048e5&&dist(c.c,p)<25000){pois=c.p;poiC=c.c}
+  else try{const b=[p.lat-.45,p.lon-.7,p.lat+.45,p.lon+.7].map(n=>n.toFixed(3)).join();
+   pois=parsePois(await osm(`[out:json][timeout:25];(node["highway"="speed_camera"](${b});relation["type"="enforcement"]["enforcement"="average_speed"](${b}););out geom;`));
+   poiC=p;poiErr=0;save('pois',{t:now,c:p,p:pois})}
+  catch{poiErr++;poiWait=Date.now()+Math.min(300000,15000*2**poiErr)}
+  poiBusy=false;
+ }
+}
+
+/* ---------- na której drodze jestem ---------- */
+function match(p,acc){
+ let best=null,bc=1e9;const maxD=Math.min(45,Math.max(22,acc||0));
+ for(const w of roads)for(let i=1;i<w.g.length;i++){
+  const a=w.g[i-1],b=w.g[i];
+  if(Math.abs(a.lat-p.lat)>.03&&Math.abs(b.lat-p.lat)>.03)continue;
+  const d=segDist(p,a,b);if(d>maxD)continue;
+  let c=d,fwd=true;
+  if(head!=null){const da=adiff(head,bear(a,b));fwd=da<=90;
+   const one=w.tags.oneway==='yes'||w.tags.highway==='motorway'||w.tags.junction==='roundabout';
+   c+=(one?da:Math.min(da,180-da))/90*45}
+  if(curWay&&(w.id===curWay.id||w.tags.name&&w.tags.name===curWay.tags.name||w.tags.ref&&w.tags.ref===curWay.tags.ref))c-=8;
+  if(c<bc){bc=c;best={w,fwd}}
+ }
+ return best;
+}
+
+/* ---------- ostrzeżenia przed punktami ---------- */
+function ahead(p,o,v){
+ const d=dist(p,o),da=head==null?180:adiff(head,bear(p,o)),reach=Math.max(300,Math.min(1000,v*25));
+ return d<reach&&d>15&&da<80&&d*Math.sin(da*R)<Math.max(45,d*.25)?d:null;
+}
+const roundM=d=>Math.max(50,Math.round(d/50)*50);
+function warn(p,v,now){
+ let top=null;
+ const chk=(id,o,label,speech)=>{const d=ahead(p,o,v);
+  if(d!=null){if(!top||d<top.d)top={d,label};
+   if(!said.has(id)&&v>2){said.set(id,o);beep();talk(`${speech} za ${roundM(d)} metrów`)}}
+  else if(said.has(id)&&dist(p,o)>1500)said.delete(id)};
+ for(const c of pois.cams)chk(c.id,c,'Fotoradar'+(c.limit?`, limit ${c.limit}`:''),'Fotoradar');
+ for(const s of pois.secs)if(!sec&&head!=null&&adiff(head,bear(s.a,s.b))<90)chk('s'+s.id,s.a,'Odcinkowy pomiar','Odcinkowy pomiar prędkości');
+ for(const x of police)if(Date.now()-x.t<72e5)chk('p'+x.t,x,`Policja (zgłoszone ${Math.max(1,Math.round((Date.now()-x.t)/6e4))} min temu)`,'Uwaga, policja');
+ if(top)showAlert(`${top.label}: ${roundM(top.d)} m`,0);
+ else if(now>alertHold)$('alert').hidden=true;
+}
+function showAlert(s,hold){$('alert').textContent=s;$('alert').hidden=false;alertHold=Date.now()+hold}
+
+/* ---------- pomiar odcinkowy ---------- */
+function secStart(s,now){sec={s,t0:now,d:0,t:0,limit:s?.limit??null};
+ $('sec').hidden=false;$('sgo').disabled=true;$('stitle').textContent=s?'Odcinkowy pomiar':'Własny pomiar';
+ talk(s?'Początek odcinkowego pomiaru':'Mierzę średnią')}
+function secEnd(why){if(!sec)return;const a=sec.t?Math.round(kmh(sec.d/sec.t)):0,s=`Koniec pomiaru, średnia ${a} km/h`+(why?` (${why})`:'');
+ talk(`Koniec pomiaru, średnia ${a}`);sec=null;$('sec').hidden=true;$('sgo').disabled=false;showAlert(s,12000)}
+function secDraw(p){
+ const L=sec.limit??limit?.v??null,avg=sec.t?kmh(sec.d/sec.t):0,bad=L&&avg>L;
+ $('savg').textContent=Math.round(avg);$('slim').textContent=L??'?';$('sec').className=bad?'bad':'';
+ const rem=sec.s?dist(p,sec.s.b):null;
+ $('bar').hidden=rem==null;if(rem!=null)$('bar').firstChild.style.width=100*sec.d/(sec.d+rem||1)+'%';
+ let tip=rem!=null?`Do końca ok. ${(rem/1000).toFixed(1).replace('.',',')} km. `:'';
+ if(!L)tip+='Nie znam limitu na tym odcinku.';
+ else if(!bad)tip+='Średnia w limicie.';
+ else if(rem==null)tip+='Średnia za wysoka, zwolnij.';
+ else{const left=(sec.d+rem)/(L/3.6)-sec.t,need=left>0?kmh(rem/left):0;
+  // bez rad typu "jedź 20 na ekspresówce"
+  tip+=need>=L*.6?`Zwolnij do ok. ${Math.floor(need/5)*5} km/h, wyrównasz średnią.`:'Średnia za wysoka. Trzymaj się limitu, nie hamuj gwałtownie.'}
+ $('stip').textContent=tip;
+}
+
+/* ---------- nowa pozycja ---------- */
+function onFix(f){
+ const p={lat:f.lat,lon:f.lon};lastFixAt=Date.now();
+ if(f.acc>80){$('say').textContent='Słaby sygnał GPS';return}
+ const dt=last?(f.t-last.t)/1000:0;if(last&&dt<=0)return;
+ let v=f.speed;const step=last?dist(last,p):0;
+ if(v==null||isNaN(v)||v<0)v=last&&dt<15&&step>Math.max(4,(f.acc||0)*.3)?step/dt:0;
+ if(v<.7)v=0;if(v>90)return;
+ if(v>1.5){if(f.heading!=null&&!isNaN(f.heading))head=f.heading;else if(last&&step>6)head=bear(last,p)}
+ if(last){const d=dt<=4?(v+last.v)/2*dt:step; // po dziurze w GPS (tunel) liczę z położenia
+  if(dt<600){trip.d+=d;trip.t+=dt;if(sec){sec.d+=d;sec.t+=dt}}}
+ speedMs=v;
+ needData(p,v);
+ const m=v>1||!curWay?match(p,f.acc):{w:curWay,fwd:limit?.fwd};
+ if(m){curWay=m.w;limit={...limitOf(m.w.tags,m.fwd),fwd:m.fwd};limitSeen=f.t}
+ else if(f.t-limitSeen>5000){curWay=null;limit=null}
+ // bramki odcinka
+ if(last&&v>3){
+  if(!sec){for(const s of pois.secs)if(segDist(s.a,last,p)<40&&head!=null&&adiff(head,bear(s.a,s.b))<90){secStart(s,f.t);break}}
+  else if(sec.s){if(segDist(sec.s.b,last,p)<45&&sec.d>150)secEnd();
+   else if(sec.d>dist(sec.s.a,sec.s.b)*2+2000)secEnd('zjazd z odcinka')}
+ }
+ warn(p,v,Date.now());
+ last={...p,t:f.t,v};draw(p,v,f.t);
+}
+function draw(p,v,t){
+ const k=Math.round(kmh(v)),L=limit?.v??null;
+ $('speed').textContent=k;
+ $('sign').textContent=L??'?';$('sign').className=L?'':'none';$('sign').setAttribute('aria-label',L?`Limit ${L}`:'Limit nieznany');
+ const tg=curWay?.tags,name=tg?[tg.ref,tg.name].filter(Boolean).join(' · '):'';
+ $('road').textContent=name+(L&&limit.est?`${name?' · ':''}limit domyślny, sprawdź znaki`:'');
+ let s='none',say='Nie znam limitu tutaj';
+ if(L){const over=k-L;s=over>0?'over':'ok';say=over>0?`Za szybko o ${over}`:over===0?'Równo z limitem':v<1?'Stoisz':over>=-4?'W sam raz':`Zapas ${-over} km/h`}
+ else if(roadBusy&&!roadC)say='Pobieram limity';
+ document.body.dataset.s=s;$('say').textContent=say;
+ // głos dopiero przy +4 km/h przez 2 s, najwyżej co 20 s
+ if(L&&k-L>3){overSince||=t;if(t-overSince>=2000&&t-overSaid>20000){overSaid=t;beep();talk(`Zwolnij, limit ${L}`)}}else overSince=0;
+ if(sec)secDraw(p);
+ $('tavg').textContent=`${trip.t?Math.round(kmh(trip.d/trip.t)):0} km/h`;
+ $('tdist').textContent=(trip.d/1000).toFixed(1).replace('.',',')+' km';
+ const mi=Math.floor(trip.t/60);$('ttime').textContent=`${Math.floor(mi/60)}:${String(mi%60).padStart(2,'0')}`;
+ $('netmsg').textContent=demo?'POKAZ, zmyślone dane.':roadErr||poiErr?'Brak połączenia z mapą, próbuję dalej.':poiC?`W okolicy: fotoradary ${pois.cams.length}, odcinki pomiarowe ${pois.secs.length}.`:'Pobieram fotoradary.';
+}
+setInterval(()=>{if(!last||demo||Date.now()-lastFixAt<6000)return;
+ $('speed').textContent='–';$('say').textContent='Zgubiłem GPS';document.body.dataset.s='none'},1000);
+
+/* ---------- start ---------- */
+async function lock(){try{wake=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('start').hidden)lock()});
+function open(){$('start').hidden=true;try{ac??=new(window.AudioContext||webkitAudioContext)();ac.resume()}catch{}lock()}
+function fail(s){$('err').textContent=s;$('err').hidden=false;$('start').hidden=false}
+let watch=null;
+$('go').onclick=()=>{
+ if(!window.isSecureContext||!navigator.geolocation)return fail('GPS działa tylko na stronie z adresem https. Wrzuć ten plik na hosting i otwórz go stamtąd.');
+ open();talk('Szerokiej drogi');
+ if(watch!=null)navigator.geolocation.clearWatch(watch);
+ watch=navigator.geolocation.watchPosition(g=>{const c=g.coords;onFix({lat:c.latitude,lon:c.longitude,speed:c.speed,heading:c.heading,acc:c.accuracy,t:g.timestamp})},
+  e=>{if(e.code===1)fail('Nie mam zgody na lokalizację. Włącz ją dla tej strony w ustawieniach przeglądarki. W podglądzie w czacie GPS nie zadziała, potrzebny jest własny adres https.')},
+  {enableHighAccuracy:true,maximumAge:0,timeout:20000});
+};
+$('police').onclick=()=>{if(!last)return showAlert('Poczekaj na GPS',3000);
+ const x={lat:last.lat,lon:last.lon,t:Date.now()};police=police.filter(q=>Date.now()-q.t<72e5);police.push(x);if(!demo)save('police',police);
+ said.set('p'+x.t,x);showAlert('Zapisane. Ostrzegę, gdy będziesz tu wracać (2 godziny).',5000)};
+$('sgo').onclick=()=>last?secStart(null,last.t):showAlert('Poczekaj na GPS',3000);
+$('sstop').onclick=()=>secEnd();
+const muteTxt=()=>$('mute').textContent='Głos: '+(muted?'wyłączony':'włączony');muteTxt();
+$('mute').onclick=()=>{muted=!muted;save('muted',muted);if(muted)window.speechSynthesis?.cancel();muteTxt()};
+$('reset').onclick=()=>{trip={d:0,t:0};$('tavg').textContent='0 km/h';$('tdist').textContent='0,0 km';$('ttime').textContent='0:00'};
+
+/* ---------- pokaz: ta sama logika, zmyślona trasa ---------- */
+$('demo').onclick=()=>{
+ open();demo=true;const O={lat:52.1,lon:20.9},at=s=>({lat:O.lat+s/110540,lon:O.lon});
+ const w=(id,a,b,m,name)=>({id,tags:{highway:'primary',maxspeed:String(m),name},g:[at(a),at(b)]});
+ roads=[w(1,-50,950,50,'Przykładowa'),w(2,950,2300,70,'Trasa Pokazowa'),w(3,2300,4500,90,'Trasa Pokazowa')];
+ pois={cams:[{id:'c1',...at(750),limit:50}],secs:[{id:1,a:at(1000),b:at(2200),limit:70}]};
+ police=[{...at(2900),t:Date.now()-12*6e4}];
+ let s=0,v=0,t=0;
+ const target=s=>s<250?46:s<520?61:s<950?48:s<1500?82:s<2200?60:s<3300?78:0;
+ const tick=()=>{const g=target(s)/3.6;v+=Math.max(-3,Math.min(2.5,g-v));s+=v;t+=1000;onFix({...at(s),speed:v,heading:0,acc:5,t});if(s>3300&&v<.5)clearInterval(iv)};
+ const iv=setInterval(tick,window.DEMO_MS||1000);
+};
+}
+</script>
+</body>
+</html>
